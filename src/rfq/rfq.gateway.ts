@@ -215,7 +215,12 @@ export class RfqGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('escrow_created')
   async handleEscrowCreated(@MessageBody() payload: EscrowCreatedDto) {
     try {
-      const rfq = await this.rfqService.getRfq(payload.rfqId);
+      const rfq = await this.rfqService.recordEscrowCreated(
+        payload.rfqId,
+        payload.quoteId,
+        payload.contractId,
+        payload.txHash,
+      );
       const quote = rfq?.quotes.find((q) => q.id === payload.quoteId);
 
       if (!rfq || !quote) {

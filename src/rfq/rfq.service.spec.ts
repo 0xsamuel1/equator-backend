@@ -61,7 +61,9 @@ describe('RfqService', () => {
       },
       quote: {
         create: jest.fn(),
+        update: jest.fn(),
         updateMany: jest.fn(),
+        findFirst: jest.fn(),
       },
     };
     // Interactive transactions run the callback against the same mocked client
@@ -294,6 +296,33 @@ describe('RfqService', () => {
       expect(result.acceptedQuote.id).toBe(mockQuote.id);
       expect(result.acceptedQuote.status).toBe('ACCEPTED');
       expect(result.rfq.quotes.map((q) => q.status)).toEqual(['ACCEPTED', 'REJECTED']);
+    });
+  });
+
+  describe('recordEscrowCreated', () => {
+    it('stores the contract and transaction identifiers on the matching quote', async () => {
+      prisma.quote.findFirst.mockResolvedValue(mockQuote);
+      prisma.quote.update.mockResolvedValue({ ...mockQuote, escrowContractId: 'C123', escrowTxHash: 'tx123' });
+      prisma.rfq.findUniqueOrThrow.mockResolvedValue({
+        ...mockRfq,
+        quotes: [{ ...mockQuote, escrowContractId: 'C123', escrowTxHash: 'tx123' }],
+      });
+
+      const result = await service.recordEscrowCreated(mockRfq.id, mockQuote.id, 'C123', 'tx123');
+
+      expect(prisma.quote.update).toHaveBeenCalledWith({
+        where: { id: mockQuote.id },
+        data: { escrowContractId: 'C123', escrowTxHash: 'tx123' },
+      });
+      expect(result?.quotes[0].escrowContractId).toBe('C123');
+      expect(result?.quotes[0].escrowTxHash).toBe('tx123');
+    });
+
+    it('returns null and does not write for an unknown RFQ/quote pair', async () => {
+      prisma.quote.findFirst.mockResolvedValue(null);
+
+      await expect(service.recordEscrowCreated('missing-rfq', 'missing-quote', 'C123', 'tx123')).resolves.toBeNull();
+      expect(prisma.quote.update).not.toHaveBeenCalled();
     });
   });
 

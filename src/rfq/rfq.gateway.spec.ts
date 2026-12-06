@@ -14,6 +14,7 @@ describe('RfqGateway', () => {
       acceptQuote: jest.fn(),
       getOpenRfqs: jest.fn(),
       getRfq: jest.fn(),
+      recordEscrowCreated: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -295,7 +296,7 @@ describe('RfqGateway', () => {
         importerAddress: 'G_IMPORTER_1',
         quotes: [{ id: 'quote-1', deskAddress: 'G_DESK_1' }],
       };
-      rfqService.getRfq.mockResolvedValue(rfq);
+      rfqService.recordEscrowCreated.mockResolvedValue(rfq);
 
       const emitSpy = jest.fn();
       const secondTo = jest.fn().mockReturnValue({ emit: emitSpy });
@@ -316,7 +317,7 @@ describe('RfqGateway', () => {
 
   describe('handleEscrowCreated (unknown quote)', () => {
     it('rejects instead of broadcasting to everyone when the RFQ/quote is unknown', async () => {
-      rfqService.getRfq.mockResolvedValue(null);
+      rfqService.recordEscrowCreated.mockResolvedValue(null);
       const response = await gateway.handleEscrowCreated({
         rfqId: 'missing',
         quoteId: 'missing',

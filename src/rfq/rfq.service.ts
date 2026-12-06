@@ -25,6 +25,8 @@ export interface QuoteRecord {
   premiumPercent: string;
   deskMarginUsd: string;
   status: string;
+  escrowContractId?: string;
+  escrowTxHash?: string;
   createdAt: Date;
 }
 
@@ -58,6 +60,8 @@ export function toQuoteRecord(quote: QuoteWithRelations): QuoteRecord {
     premiumPercent: quote.premiumPercent.toString(),
     deskMarginUsd: quote.deskMarginUsd.toString(),
     status: quote.status,
+    escrowContractId: quote.escrowContractId ?? undefined,
+    escrowTxHash: quote.escrowTxHash ?? undefined,
     createdAt: quote.createdAt,
   };
 }
@@ -228,6 +232,27 @@ export class RfqService {
       if (!acceptedQuote) throw new Error(`Accepted quote ${quoteId} missing after update`);
 
       return { rfq: toRfqRecord(rfq), acceptedQuote: toQuoteRecord(acceptedQuote) };
+    });
+  }
+
+  /** Persist the contract created for a quote and return the updated RFQ. */
+  async recordEscrowCreated(
+    rfqId: string,
+    quoteId: string,
+    contractId: string,
+    txHash: string,
+  ): Promise<RFQRecord | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const quote = await tx.quote.findFirst({ where: { id: quoteId, rfqId } });
+      if (!quote) return null;
+
+      await tx.quote.update({
+        where: { id: quoteId },
+        data: { escrowContractId: contractId, escrowTxHash: txHash },
+      });
+
+      const rfq = await tx.rfq.findUniqueOrThrow({ where: { id: rfqId }, ...rfqWithRelations });
+      return toRfqRecord(rfq);
     });
   }
 
